@@ -15,15 +15,37 @@ python3 editor/server.py --port 8765      # or --port 0 for a free port
 # LISTENING http://127.0.0.1:8765
 ```
 
-- The server binds `127.0.0.1` only. `--host` accepts `127.0.0.1` or
-  `localhost`; anything else (for example `0.0.0.0`) exits with status 2 before
-  binding. Requests with a foreign `Host` header get 403.
+- By default the server binds `127.0.0.1` only. `--host` accepts `127.0.0.1` or
+  `localhost`; anything else (including `0.0.0.0` without the setting
+  [below](#configured-hostnames)) exits with status 2 before binding. Requests
+  with a foreign `Host` header get 403.
 - `--port 0` picks a free port and prints `LISTENING http://127.0.0.1:<port>`,
   then `WORKER pid=<pid>`.
 - SIGINT or SIGTERM closes the listener, closes the worker's stdin, waits for
   it (kill after 3 s) and prints `STOPPED`. The worker also has
   `PR_SET_PDEATHSIG`, so it dies if the server is killed hard.
 - `make check-editor` runs `tests/check_editor.py`, the end-to-end check below.
+
+### Configured hostnames
+
+**The editor has no login.** Anyone who can reach the port can view, edit,
+upload (without a size limit) and render on your CPU. The host list is not
+access control, because a client can send any `Host` header. Expose the port
+only on a trusted network or behind an authenticating proxy.
+
+```sh
+PRISMA_EDITOR_HOSTS=studio.example.com python3 editor/server.py --host 0.0.0.0 --port 8765
+```
+
+- `PRISMA_EDITOR_HOSTS` is a comma-separated list of exact hostnames, without
+  scheme, port or path. There are no wildcards; an invalid entry exits with
+  status 2.
+- `127.0.0.1` and `localhost` stay accepted. Every other host gets 403.
+- `--host 0.0.0.0` works only with a non-empty list. The list without that flag
+  keeps the loopback bind, which suits a proxy on the same machine.
+- A reverse proxy must pass the original `Host` header.
+- Browsers offer WebGPU only on HTTPS or localhost. Over plain HTTP on a
+  hostname the WebGL2 or CPU fallback is used.
 
 ### Native studies without WebGL or WebGPU
 
@@ -175,6 +197,8 @@ textured 60 m upload with its picking, undo and Photoreal frame, `..`
 and absolute path rejection, espresso time refit, and SIGTERM and SIGINT
 shutdown with the worker reaped. It also checks the eight studies, simulated
 mesh eviction and replay, camera and keyframe export, stale versions and GLB downloads.
+A second server with `PRISMA_EDITOR_HOSTS` and `--host 0.0.0.0` covers the
+configured hostnames, refused hosts and invalid settings.
 
 ## Limits
 

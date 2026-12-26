@@ -2,10 +2,12 @@
 """Prisma Studio editor: local bridge server (Python stdlib only).
 
 Serves the browser editor, the WebGPU runtime modules and a JSON API backed by
-one persistent build/studio worker. Binds to 127.0.0.1 only.
+one persistent build/studio worker. Binds to 127.0.0.1 unless PRISMA_EDITOR_HOSTS
+names extra hostnames and --host 0.0.0.0 is given. There is no login.
 
     python3 editor/server.py --port 8765
     python3 editor/server.py --port 0      # prints LISTENING http://127.0.0.1:<port>
+    PRISMA_EDITOR_HOSTS=studio.example.com python3 editor/server.py --host 0.0.0.0
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import signal
 import sys
 import threading
@@ -58,7 +61,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _host_ok(self):
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
-        return host in ALLOWED_HOSTS
+        return host in ALLOWED_HOSTS or host.lower() in self.server.hosts
 
     def _send(self, status, body, ctype="application/json", extra=None):
         data = body if isinstance(body, bytes) else json.dumps(body, separators=(",", ":"), allow_nan=False).encode()
@@ -150,6 +153,8 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------ POST
     def do_POST(self):
         if not self._host_ok():
+            # The body is unread; a reused proxy connection would parse it as a request.
+            self.close_connection = True
             return self._error(403, "host not allowed")
         path = urlsplit(self.path).path
         length = self.headers.get("Content-Length")
@@ -228,14 +233,23 @@ class Server(ThreadingHTTPServer):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Prisma Studio interactive editor (local only)")
-    parser.add_argument("--host", default="127.0.0.1", help="127.0.0.1 or localhost only")
+    parser = argparse.ArgumentParser(description="Prisma Studio interactive editor (local by default, no login)")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="127.0.0.1 or localhost; 0.0.0.0 needs PRISMA_EDITOR_HOSTS")
     parser.add_argument("--port", type=int, default=8765, help="0 picks a free port")
     parser.add_argument("--scene", default=DEFAULT_SCENE, help="repository-relative scene to open")
     parser.add_argument("--worker", default=None, help="path to the build/studio binary")
     args = parser.parse_args(argv)
-    if args.host not in ALLOWED_HOSTS:
-        print(f"error: refusing to bind {args.host!r}; the editor only listens on 127.0.0.1", file=sys.stderr)
+    names = (n.strip().lower() for n in os.environ.get("PRISMA_EDITOR_HOSTS", "").split(","))
+    hosts = frozenset(n for n in names if n)
+    for name in sorted(hosts):
+        # Exact hostnames only: no wildcard, scheme, port or path.
+        if not re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", name):
+            print(f"error: invalid host name {name!r} in PRISMA_EDITOR_HOSTS", file=sys.stderr)
+            return 2
+    if args.host not in ALLOWED_HOSTS and not (args.host == "0.0.0.0" and hosts):
+        print(f"error: refusing to bind {args.host!r}; the editor only listens on 127.0.0.1 "
+              "(0.0.0.0 needs PRISMA_EDITOR_HOSTS)", file=sys.stderr)
         return 2
     if not 0 <= args.port <= 65535:
         print("error: invalid port", file=sys.stderr)
@@ -252,12 +266,13 @@ def main(argv=None):
         print(f"error: {exc}", file=sys.stderr)
         return 1
     try:
-        httpd = Server(("127.0.0.1", args.port), Handler)
+        httpd = Server(("0.0.0.0" if args.host == "0.0.0.0" else "127.0.0.1", args.port), Handler)
     except OSError as exc:
         bridge.close()
         print(f"error: {exc}", file=sys.stderr)
         return 1
     httpd.bridge = bridge
+    httpd.hosts = hosts
     stopping = threading.Event()
 
     def stop(signum, _frame):
