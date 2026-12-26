@@ -153,6 +153,9 @@ Use the optional Dawn runtime for Studio `render` on Metal (macOS), Vulkan
 ./prisma render scene.json --photo photo.json --device gpu --width 64 --spp 8 --out linear.exr
 ```
 
+To run this in a container, see
+[Use the host GPU](../README.md#use-the-host-gpu) for the Docker options.
+
 Run `./prisma devices` to check the worker build and adapter discovery.
 Discovery is not a scene compatibility test. The CLI accepts `--device` for
 `preview`, `render` and `benchmark`. JSONL `preview` and `render` accept

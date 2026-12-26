@@ -1,4 +1,5 @@
-# Studio editor (CPU only). Both stages use one distro so the worker matches its libraries.
+# Studio editor: CPU by default, optional GPU through WebGPU on Vulkan.
+# All stages use one distro so the worker matches its libraries.
 FROM debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends g++ make && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
@@ -9,13 +10,23 @@ COPY examples/compute/stream.hpp examples/compute/
 # Portable binary: -march=native would tie the image to the build CPU.
 RUN make ARCH= build/studio
 
-FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends python3 libstdc++6 && rm -rf /var/lib/apt/lists/* \
+FROM node:24-trixie-slim AS webgpu
+WORKDIR /app/examples/compute
+COPY examples/compute/package.json examples/compute/pnpm-lock.yaml ./
+RUN npm install --global pnpm@11 && pnpm install --frozen-lockfile --ignore-scripts
+
+FROM node:24-trixie-slim
+# Mesa: AMD/Intel Vulkan drivers. EGL and X11 libraries: needed by the mounted NVIDIA driver.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 libstdc++6 \
+      libvulkan1 mesa-vulkan-drivers libegl1 libxext6 libx11-6 && rm -rf /var/lib/apt/lists/* \
     && useradd --system --create-home prisma
+# The NVIDIA toolkit default (utility,compute) leaves out Vulkan.
+ENV NVIDIA_DRIVER_CAPABILITIES=graphics,utility
 WORKDIR /app
 # --chown: the checkout may hold files with mode 0600.
 COPY --chown=prisma:prisma . .
 COPY --from=build --chown=prisma:prisma /app/build/studio build/studio
+COPY --from=webgpu --chown=prisma:prisma /app/examples/compute/node_modules examples/compute/node_modules
 USER prisma
 EXPOSE 8765
 # "localhost" keeps the host list non-empty, which --host 0.0.0.0 requires.

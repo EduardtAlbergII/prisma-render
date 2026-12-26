@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- 2026-12-26 · The Docker image can render on the host's NVIDIA, AMD or Intel GPU
+  on Linux; see [Use the host GPU](README.md#use-the-host-gpu). The CPU stays
+  the default.
 - 2026-12-26 · Add a root `Dockerfile` that builds and starts the Studio editor
   on port 8765; see [Run Studio in Docker](README.md#run-studio-in-docker).
 - 2026-12-26 · The Studio editor can be opted in to serve configured hostnames:
