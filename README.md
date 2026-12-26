@@ -181,6 +181,29 @@ and export the model. Use fresh filenames for each run.
 [Compare Fast and Photoreal on identical geometry](benchmarks/espresso/photo/README.md#same-geometry-two-render-modes)
 · [Original Espresso and live editing example](benchmarks/espresso/README.md)
 
+## Run Studio in Docker
+
+```sh
+docker build -t prisma-studio .
+docker run --rm -p 127.0.0.1:8765:8765 prisma-studio
+```
+
+Open `http://127.0.0.1:8765/?device=cpu`. To serve another hostname, pass it
+(comma-separated for several, without scheme or port):
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 -e ALLOWED_DEV_ORIGINS=studio.example.com prisma-studio
+```
+
+**The editor has no login.** Publish the port beyond your own machine only on
+a trusted network or behind an authenticating proxy
+([details](docs/studio-editor.md#configured-hostnames)).
+
+The image renders on the CPU with a portable build and needs no GPU. A
+512 px, 32 spp Photoreal render on one x86-64 core took about 13 s (Dial) and
+14 s (Espresso), with under 60 MB peak memory for the render process. These
+figures were measured outside Docker; 2 GB and 1 CPU leave ample memory.
+
 ## Build your own scene
 
 Start with a [six-part model](docs/studio.md#a-six-part-model) or try the

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-26 · Add a root `Dockerfile` that builds and starts the Studio editor
+  on port 8765; see [Run Studio in Docker](README.md#run-studio-in-docker).
 - 2026-12-26 · The Studio editor can be opted in to serve configured hostnames:
   set `PRISMA_EDITOR_HOSTS` and pass `--host 0.0.0.0`. It stays local by default
   and [has no login](docs/studio-editor.md#configured-hostnames).
