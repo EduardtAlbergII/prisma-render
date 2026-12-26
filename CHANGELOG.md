@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- 2026-12-26 · The Studio editor can be opted in to serve configured hostnames:
+  set `PRISMA_EDITOR_HOSTS` and pass `--host 0.0.0.0`. It stays local by default
+  and [has no login](docs/studio-editor.md#configured-hostnames).
 - 2026-12-22 · `"smooth": true` now draws a curve through the points of a `lathe`
   instead of only blending its shading, and works on `sweep`. Sharp corners stay
   sharp. Redraw the Photoreal `wood` pattern with growth rings, fibres and pores,

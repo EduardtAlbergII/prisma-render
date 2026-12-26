@@ -10,12 +10,14 @@ import base64
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import urllib.error
 import urllib.request
 import zlib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from check_scenes import glowing, quad
 
@@ -100,10 +102,77 @@ def pixels(data):
     return lambda x, y: tuple(raw[y * (3 * width + 1) + 1 + 3 * x :][:3])
 
 
-def start():
+def environment(hosts=None):
+    """An inherited opt-in must not leak into the default-mode checks."""
+    env = {k: v for k, v in os.environ.items() if k != "PRISMA_EDITOR_HOSTS"}
+    if hosts is not None:
+        env["PRISMA_EDITOR_HOSTS"] = hosts
+    return env
+
+
+def refused(host, hosts=None):
+    return subprocess.run(
+        [sys.executable, str(SERVER), "--host", host, "--port", "0"],
+        cwd=ROOT, env=environment(hosts), capture_output=True, text=True, timeout=30,
+    )
+
+
+def reachable(url):
+    try:
+        socket.create_connection(("127.0.0.2", urlsplit(url).port), timeout=5).close()
+    except OSError:
+        return False
+    return True
+
+
+def replies(url, host):
+    """Status lines returned for a POST whose body is itself a request."""
+    inner = b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    head = f"POST /api/undo HTTP/1.1\r\nHost: {host}\r\nContent-Length: {len(inner)}\r\n\r\n"
+    data = b""
+    with socket.create_connection(("127.0.0.1", urlsplit(url).port), timeout=30) as sock:
+        sock.sendall(head.encode() + inner)
+        try:
+            while block := sock.recv(65536):
+                data += block
+        except ConnectionResetError:
+            pass
+    return [line[:12] for line in data.split(b"\r\n") if b"HTTP/1.1 " in line]
+
+
+def check_configured_hosts():
+    for value in ("*", "*.example.com", "https://studio.example", "studio.example:8765"):
+        bad = refused("0.0.0.0", value)
+        check(bad.returncode == 2 and "LISTENING" not in bad.stdout and repr(value) in bad.stderr,
+              "rejects configured host " + value, f"exit {bad.returncode}")
+    bad = refused("0.0.0.0", " , ")
+    check(bad.returncode == 2 and "refusing" in bad.stderr, "a blank host list is no opt-in")
+
+    proc, url = start(("--host", "0.0.0.0"), "Studio.Example, second.example")
+    try:
+        api = Client(url)
+        pages = ("/", "/editor/app.js", "/editor/src/api.js", "/runtime/webgpu/scene_pack.mjs", "/api/state")
+        for host in ("studio.example", "studio.example:8765", "Studio.Example", "second.example", "localhost"):
+            codes = [api.get(path, headers={"Host": host})[0] for path in pages]
+            codes.append(api.post("/api/time", {"time": 0}, headers={"Host": host})[0])
+            check(codes == [200] * len(codes), "serves configured host " + host, str(codes))
+        for host in ("attacker.example", "sub.studio.example", "studio.example.attacker.example"):
+            codes = [api.get(path, headers={"Host": host})[0] for path in ("/", "/editor/app.js", "/api/state")]
+            codes.append(api.post("/api/time", {"time": 0}, headers={"Host": host})[0])
+            check(codes == [403] * len(codes), "rejects unlisted host " + host, str(codes))
+        got = replies(url, "attacker.example")
+        check(got == [b"HTTP/1.1 403"], "a rejected POST closes the connection", str(got))
+        if sys.platform.startswith("linux"):
+            check(reachable(url), "the opt-in binds beyond 127.0.0.1")
+    finally:
+        stop(proc, signal.SIGTERM)
+
+
+def start(extra=(), hosts=None):
     proc = subprocess.Popen(
-        [sys.executable, str(SERVER), "--port", "0"],
+        [sys.executable, str(SERVER), "--port", "0", *extra],
         cwd=ROOT,
+        env=environment(hosts),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -134,10 +203,7 @@ def main():
         raise SystemExit("build/studio missing: run make build/studio first")
 
     # 1. Host policy: anything but loopback is refused before binding.
-    bad = subprocess.run(
-        [sys.executable, str(SERVER), "--host", "0.0.0.0", "--port", "0"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30,
-    )
+    bad = refused("0.0.0.0")
     check(bad.returncode != 0 and "LISTENING" not in bad.stdout and "refusing" in bad.stderr,
           "rejects --host 0.0.0.0", f"exit {bad.returncode}")
 
@@ -146,6 +212,8 @@ def main():
     try:
         check(url.startswith("http://127.0.0.1:") and not url.endswith(":0"), "listens on 127.0.0.1 with --port 0", url)
         api = Client(url)
+        if sys.platform.startswith("linux"):
+            check(not reachable(url), "default mode is bound to 127.0.0.1 only")
 
         # 2. State of the default dial scene.
         status, st = api.get("/api/state")
@@ -373,6 +441,9 @@ def main():
     pid2 = st["worker_pid"]
     rc2, out2 = stop(proc2, signal.SIGINT)
     check("STOPPED" in out2 and rc2 == 0 and not alive(pid2), "SIGINT shuts down and reaps the worker", f"pid {pid2}")
+
+    # 14. Opt-in: configured hostnames on a 0.0.0.0 bind.
+    check_configured_hosts()
     print(f"check_editor: {len(PASSED)} checks passed", flush=True)
 
 
