@@ -54,6 +54,7 @@ def test_policy():
     for part in ("'llvmpipe'", './prisma devices', '--allow-software', 'validation only'):
         raises(part, lambda: choose('gpu', named))
     assert "'unnamed'" in device.software_reason(software())
+    assert './prisma devices' not in device.software_reason(software())
     raises('no adapter', lambda: choose('gpu', lambda: device.Adapter('no adapter')))
     raises('unknown feature', lambda: choose('gpu', no_probe, unsupported='unknown feature'))
     raises('device must', lambda: choose('no', no_probe))

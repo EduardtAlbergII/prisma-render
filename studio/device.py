@@ -60,7 +60,7 @@ def process_error(result, label='WebGPU process'):
 
 def software_reason(adapter):
     return (f"Software adapter: no usable hardware GPU, only '{adapter.name or 'unnamed'}'. "
-            'Check ./prisma devices and the GPU driver or container GPU options, or choose '
+            'Check the GPU driver or container GPU options, or choose '
             'device cpu or auto. --allow-software is intended for validation only, '
             'not for normal renders.')
 
@@ -88,7 +88,7 @@ def select(mode, width, spp, *, unsupported='', allow_software=False, probe=prob
         reason = adapter.reason
         if not reason and adapter.software and (mode == 'auto' or not allow_software):
             reason = ('auto requires a hardware WebGPU adapter' if mode == 'auto'
-                      else software_reason(adapter))
+                      else software_reason(adapter) + ' Run ./prisma devices to see the adapter.')
     if reason and mode == 'gpu':
         raise ValueError(reason)
     return Choice('cpu', reason) if reason else Choice('gpu')
