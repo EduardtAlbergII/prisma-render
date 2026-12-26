@@ -1,0 +1,9 @@
+.git
+build
+out
+**/node_modules
+**/__pycache__
+**/*.pyc
+.claude
+.prometheus
+**/.env*

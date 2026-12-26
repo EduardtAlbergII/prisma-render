@@ -25,6 +25,7 @@ python3 editor/server.py --port 8765      # or --port 0 for a free port
   it (kill after 3 s) and prints `STOPPED`. The worker also has
   `PR_SET_PDEATHSIG`, so it dies if the server is killed hard.
 - `make check-editor` runs `tests/check_editor.py`, the end-to-end check below.
+- To run it in a container, see [Run Studio in Docker](../README.md#run-studio-in-docker).
 
 ### Configured hostnames
 
