@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-26 · The software adapter error now names the adapter and the next
+  step; see [Use the host GPU](README.md#use-the-host-gpu) for the causes.
 - 2026-12-26 · The Docker image now finds an NVIDIA GPU when the container
   toolkit does not mount the Vulkan and EGL manifests.
 - 2026-12-26 · The Docker image can render on the host's NVIDIA, AMD or Intel GPU

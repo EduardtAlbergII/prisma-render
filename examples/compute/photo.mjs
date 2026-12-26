@@ -30,7 +30,9 @@ async function main() {
   const meta = { backend, adapter: adapter.info.description ?? '', fallback };
   if (probe) { console.log(JSON.stringify(meta)); return; }
   if (fallback && !args.includes('--allow-software')) {
-    throw Error('Software adapter: use --allow-software for validation only');
+    throw Error(`Software adapter: no usable hardware GPU, only '${meta.adapter || 'unnamed'}'. ` +
+      'Check ./prisma devices and the GPU driver or container GPU options, or choose device cpu or auto. ' +
+      '--allow-software is intended for validation only, not for normal renders.');
   }
   const [width, spp] = args.slice(0, 2).map(Number);
   if (!Number.isInteger(width) || width < 1 || width > 2048 ||

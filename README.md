@@ -225,10 +225,27 @@ With CDI, replace `--runtime=nvidia --gpus all` with
 `--device nvidia.com/gpu=all`. The image supplies the NVIDIA Vulkan and EGL
 manifests, which `--gpus all` on its own can leave out.
 
-If the editor reports `Software adapter: use --allow-software for validation
-only`, the container sees no hardware GPU. Rebuild the image, start it with the
-GPU options on this page, then run `./prisma devices` as shown below. The plain
-`docker run` command without GPU options renders on the CPU only.
+**`Software adapter: no usable hardware GPU`.** The image includes Mesa's CPU
+Vulkan driver (lavapipe, reported as `llvmpipe`), so a GPU the container cannot
+use shows up as a software adapter. `--allow-software` is for validation only
+and does not bring the GPU back. Check these causes, then run `./prisma devices`
+as shown below:
+
+- The container was started without the GPU options. Restart it with the NVIDIA,
+  or AMD and Intel, command on this page. The plain `docker run` command renders
+  on the CPU only.
+- The image is old and lacks the NVIDIA manifests. Rebuild it.
+- The host's NVIDIA driver was installed without its graphics libraries, for
+  example a compute-only or headless package. Check with the command below; if
+  `libGLX_nvidia` is not listed, install the full driver on the host.
+
+  ```sh
+  docker run --rm --runtime=nvidia --gpus all prisma-studio sh -c 'ls /dev/nvidia*; ldconfig -p | grep libGLX_nvidia'
+  ```
+
+- On AMD or Intel, `/dev/dri` was not passed in or the render group is wrong.
+  Compare `ls -ln /dev/dri` with `id` in a container started with the same
+  options.
 
 **AMD or Intel.**
 

@@ -637,7 +637,7 @@ def main():
             ok=True, default="cpu", worker_built=binary.is_file(),
             gpu_available=not (adapter.reason or adapter.software),
             backend=adapter.backend, adapter=adapter.name, software=adapter.software,
-            reason=adapter.reason or ("software adapter only" if adapter.software else ""),
+            reason=adapter.reason or (device.software_reason(adapter) if adapter.software else ""),
         )
         return
     require(binary.is_file(), "run make build/studio first")
