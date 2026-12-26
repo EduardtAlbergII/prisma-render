@@ -222,8 +222,13 @@ docker run --rm --runtime=nvidia --gpus all -p 127.0.0.1:8765:8765 prisma-studio
 ```
 
 With CDI, replace `--runtime=nvidia --gpus all` with
-`--device nvidia.com/gpu=all`. `--gpus all` on its own can leave out the
-Vulkan driver files, so the GPU is not found.
+`--device nvidia.com/gpu=all`. The image supplies the NVIDIA Vulkan and EGL
+manifests, which `--gpus all` on its own can leave out.
+
+If the editor reports `Software adapter: use --allow-software for validation
+only`, the container sees no hardware GPU. Rebuild the image, start it with the
+GPU options on this page, then run `./prisma devices` as shown below. The plain
+`docker run` command without GPU options renders on the CPU only.
 
 **AMD or Intel.**
 

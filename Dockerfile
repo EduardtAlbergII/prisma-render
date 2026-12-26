@@ -22,6 +22,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 libstdc
     && useradd --system --create-home prisma
 # The NVIDIA toolkit default (utility,compute) leaves out Vulkan.
 ENV NVIDIA_DRIVER_CAPABILITIES=graphics,utility
+# `--gpus all` mounts the NVIDIA libraries but can omit the manifests that point to them.
+RUN mkdir -p /etc/vulkan/icd.d /usr/share/glvnd/egl_vendor.d \
+    && printf '%s\n' '{"file_format_version":"1.0.0","ICD":{"library_path":"libGLX_nvidia.so.0","api_version":"1.3.0"}}' \
+      > /etc/vulkan/icd.d/nvidia_icd.json \
+    && printf '%s\n' '{"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0"}}' \
+      > /usr/share/glvnd/egl_vendor.d/10_nvidia.json
 WORKDIR /app
 # --chown: the checkout may hold files with mode 0600.
 COPY --chown=prisma:prisma . .
