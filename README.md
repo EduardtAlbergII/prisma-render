@@ -199,10 +199,59 @@ docker run --rm -p 127.0.0.1:8765:8765 -e ALLOWED_DEV_ORIGINS=studio.example.com
 a trusted network or behind an authenticating proxy
 ([details](docs/studio-editor.md#configured-hostnames)).
 
-The image renders on the CPU with a portable build and needs no GPU. A
-512 px, 32 spp Photoreal render on one x86-64 core took about 13 s (Dial) and
-14 s (Espresso), with under 60 MB peak memory for the render process. These
-figures were measured outside Docker; 2 GB and 1 CPU leave ample memory.
+The image renders on the CPU by default, with a portable build, and needs no
+GPU. A 512 px, 32 spp Photoreal render on one x86-64 core took about 13 s
+(Dial) and 14 s (Espresso), with under 60 MB peak memory for the render
+process. These figures were measured outside Docker; 2 GB and 1 CPU leave
+ample memory.
+
+### Use the host GPU
+
+This needs a Linux host with a Vulkan-capable GPU and its driver installed.
+Docker Desktop on macOS or Windows is not covered. Keep the port on
+`127.0.0.1`: these flags give the container access to the host's GPU devices.
+
+**NVIDIA.** Install the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html),
+then register its runtime and restart Docker:
+
+```sh
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl restart docker
+docker run --rm --runtime=nvidia --gpus all -p 127.0.0.1:8765:8765 prisma-studio
+```
+
+With CDI, replace `--runtime=nvidia --gpus all` with
+`--device nvidia.com/gpu=all`. `--gpus all` on its own can leave out the
+Vulkan driver files, so the GPU is not found.
+
+**AMD or Intel.**
+
+```sh
+docker run --rm --device /dev/dri \
+  --group-add "$(stat -c %g /dev/dri/renderD128)" \
+  -p 127.0.0.1:8765:8765 prisma-studio
+```
+
+The group is needed because the container does not run as root. On a host with
+several GPUs the render node number can differ.
+
+**Check the GPU.** These NVIDIA examples check that the container detects the
+GPU and can render on it. For AMD or Intel, replace `--runtime=nvidia --gpus all`
+with the `--device` and `--group-add` options above.
+
+```sh
+docker run --rm --runtime=nvidia --gpus all prisma-studio ./prisma devices
+docker run --rm --runtime=nvidia --gpus all prisma-studio \
+  ./prisma render examples/studio/dial.json --photo examples/studio/tabletop.json \
+  --device gpu --width 512 --spp 16 --out /tmp/gpu.png
+```
+
+`devices` should report `"gpu_available": true` and your GPU's name in
+`adapter`; otherwise it gives the reason. `--device gpu` fails rather than
+falling back to the CPU. In the editor, choose **GPU** or **Auto** beside
+**Render Photoreal**; CPU stays the default. The interactive viewport uses the
+browser's GPU, not the container's.
 
 ## Build your own scene
 
